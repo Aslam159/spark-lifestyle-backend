@@ -472,19 +472,22 @@ app.post('/api/bookings', async (req, res) => {
     // Rewards (same logic, with null-safety)
     const userRef = db.collection('users').doc(userId);
     let userDoc = await userRef.get();
+    let userData;
+
     if (!userDoc.exists) {
       const userRecord = await admin.auth().getUser(userId);
-      const userProfile = {
+      userData = {
         email: userRecord.email,
         name: userRecord.displayName,
         role: 'customer',
         rewards: {},
       };
-      await userRef.set(userProfile);
-      userDoc = await userRef.get();
+      await userRef.set(userData);
+    } else {
+      userData = userDoc.data();
     }
 
-    const currentRewards = userDoc.data()?.rewards || {};
+    const currentRewards = userData?.rewards || {};
     const locationRewards = currentRewards[locationId] || { loyaltyPoints: 0, freeWashes: 0 };
     const newPoints = (locationRewards.loyaltyPoints || 0) + 1;
 
