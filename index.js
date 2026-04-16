@@ -146,6 +146,22 @@ const isManager = async (req, res, next) => {
   }
 };
 
+const isAuthenticated = async (req, res, next) => {
+  try {
+    const { authorization } = req.headers || {};
+    if (!authorization || !authorization.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'Unauthorized: No token provided.' });
+    }
+    const idToken = authorization.split('Bearer ')[1];
+    const decodedToken = await admin.auth().verifyIdToken(idToken);
+    req.user = decodedToken;
+    return next();
+  } catch (error) {
+    console.error('[isAuthenticated] error', error);
+    return res.status(401).json({ error: 'Unauthorized: Invalid token.' });
+  }
+};
+
 // ----- Health & Root -----
 app.get('/', (req, res) => res.send('Welcome API!'));
 app.get('/api/health', (req, res) => res.json({ ok: true, ts: Date.now() }));
@@ -512,11 +528,13 @@ app.post('/api/bookings', async (req, res) => {
 });
 
 
-app.post('/api/bookings/redeem-free-wash', async (req, res) => {
+app.post('/api/bookings/redeem-free-wash', isAuthenticated, async (req, res) => {
   if (!db) return res.status(500).json({ error: 'Database not initialized.' });
 
-  const { userId, serviceId, startTime, locationId } = req.body || {};
-  if (!userId || !serviceId || !startTime || !locationId) {
+  const { serviceId, startTime, locationId } = req.body || {};
+  const userId = req.user.uid;
+
+  if (!serviceId || !startTime || !locationId) {
     return res.status(400).json({ error: 'Missing required booking information.' });
   }
   if (['__proto__', 'constructor', 'prototype'].includes(String(locationId))) {
